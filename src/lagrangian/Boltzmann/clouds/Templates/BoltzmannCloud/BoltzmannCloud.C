@@ -25,6 +25,7 @@ License
 #include "cyclicFvPatch.H"
 #include "Switch.H"
 #include "Tuple2.H"
+#include "cpuTime.H"
 #include <algorithm>
 #include <cmath>
 #include <queue>
@@ -699,16 +700,31 @@ void Foam::BoltzmannCloud<ParcelType>::setDistribution()
     const label nk = grid_->size();
     mass0_ = gSum(rho_*mesh_.V());
 
+    const word check(initialMomentsMode());
+    std::vector<initialMoments::record> cells;
+    scalar seconds = 0;
+
     restarted_ = readParcels();
     if (restarted_)
     {
         Info<< "Parcels read from time " << mesh_.time().timeName() << endl;
+        if (check != "off")
+        {
+            Info<< "Initial moments: mode " << check << " skipped, only a start"
+                << " from the fields is a Maxwellian" << endl;
+        }
     }
     else
     {
         forAll(rho_, c)
         {
             grid_->maxwellian(state(c), f_.data() + std::size_t(c)*nk);
+        }
+        if (check != "off")
+        {
+            const cpuTime timer;
+            matchInitialMoments(check, cells);
+            seconds = timer.elapsedCpuTime();
         }
     }
 
@@ -726,6 +742,10 @@ void Foam::BoltzmannCloud<ParcelType>::setDistribution()
     inflowBoundary().inflow();
     wallInteractions();
     fixMass();
+    if (!restarted_ && check != "off")
+    {
+        reportInitialMoments(check, cells, seconds);
+    }
     updateState();
 }
 
@@ -2125,5 +2145,6 @@ void Foam::BoltzmannCloud<ParcelType>::info() const
 #include "BoltzmannCloudMacroscopic.C"
 #include "BoltzmannCloudAudit.C"
 #include "BoltzmannCloudIO.C"
+#include "BoltzmannCloudInitial.C"
 
 // ************************************************************************* //

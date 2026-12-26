@@ -206,6 +206,10 @@ below, 1e-10 of the density in the tests, with the same mass, momentum and energ
 `refreshStalledCells yes` (`--refresh-stalled`) evaluates the full integral in every step, and
 takes shorter steps, in cells that change as much at one evaluation as at the one before.
 
+`initialMoments { mode audit; }` compares density, velocity and temperature of the sampled
+start with the fields, and `mode match` makes them equal in every cell or stops the run. Off by
+default: [docs/initial-moments.md](docs/initial-moments.md).
+
 Loads: fields `fD` and `q` as in dsmcFoam, and tables in
 `postProcessing/boltzmannFoam`: `surfaceFlux.csv` with every boundary face,
 `patchFlux.csv` with the sums, `iterations.csv` with the history. A run on several

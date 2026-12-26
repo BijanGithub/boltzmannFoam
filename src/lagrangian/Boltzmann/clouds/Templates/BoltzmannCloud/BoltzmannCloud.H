@@ -121,6 +121,9 @@ Description
         refreshStalledCells no;         // the full integral in every step, and
                                         // shorter steps, for cells that do not
                                         // come to rest
+        initialMoments { mode off; }    // audit | match: density, velocity and
+                                        // temperature of the sampled start, see
+                                        // BoltzmannCloudInitial.C
     }
     \endverbatim
 
@@ -134,6 +137,7 @@ SourceFiles
     BoltzmannCloudMacroscopic.C
     BoltzmannCloudAudit.C
     BoltzmannCloudIO.C
+    BoltzmannCloudInitial.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -152,6 +156,7 @@ SourceFiles
 #include "volFields.H"
 #include "surfaceFields.H"
 #include "PstreamCombineReduceOps.H"
+#include "InitialMoments.H"
 #include "muscl.hpp"
 #include "mirror.hpp"
 #include <map>
@@ -542,6 +547,22 @@ private:
         void setDistribution();
 
         gasState state(const label celli) const;
+
+        //- Five moments of the sampled start against the fields it comes
+        //  from: off, audit or match, see BoltzmannCloudInitial.C
+        word initialMomentsMode() const;
+        initialMoments::target initialTarget(const label celli) const;
+        void matchInitialMoments
+        (
+            const word& mode,
+            std::vector<initialMoments::record>& cells
+        );
+        void reportInitialMoments
+        (
+            const word& mode,
+            std::vector<initialMoments::record>& cells,
+            const scalar seconds
+        ) const;
 
         //- Collision term of all cells
         void collisions();

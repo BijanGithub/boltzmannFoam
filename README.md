@@ -212,6 +212,10 @@ takes shorter steps, in cells that change as much at one evaluation as at the on
 start with the fields, and `mode match` makes them equal in every cell or stops the run. Off by
 default: [docs/initial-moments.md](docs/initial-moments.md).
 
+`positiveTimeStep yes` keeps f >= 0 in time steps of any length that were tried, with the same sums of mass, momentum and
+energy. Without it long steps in dense gas are unstable. Off by default:
+[docs/positive-time-steps.md](docs/positive-time-steps.md).
+
 Loads: fields `fD` and `q` as in dsmcFoam, and tables in
 `postProcessing/boltzmannFoam`: `surfaceFlux.csv` with every boundary face,
 `patchFlux.csv` with the sums, `iterations.csv` with the history. A run on several

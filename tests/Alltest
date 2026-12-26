@@ -55,6 +55,10 @@ echo "== mass, momentum and energy that a steady flow leaves, limited one-sided 
 python3 "$HERE/limitedFluxes.py" --work limitedFluxes | sed 's/^/  /'
 [ "${PIPESTATUS[0]}" = 0 ] || bad=1
 
+echo "== long time steps with f >= 0 and the conserved sums"
+python3 "$HERE/positiveTimeStep.py" positiveTimeStep | sed 's/^/  /'
+[ ${PIPESTATUS[0]} = 0 ] || { echo "  FAILED"; bad=1; }
+
 echo "== equilibrium in polyhedral cells with oblique specular walls"
 run equilibrium_Carleman equilibrium CarlemanHardSphere
 run equilibrium_FSM equilibrium HardSphere

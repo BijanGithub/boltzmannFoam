@@ -32,6 +32,36 @@ namespace Foam
         explicit faceVector(const vector& v): x(v.x()), y(v.y()), z(v.z()) {}
     };
 
+    //- Difference between the face value of vanAlbada or vanLeer and that of the
+    //  upwind cell, as in residualBin()
+    template<class Real>
+    struct limitedIncrement
+    {
+        const bool albada;
+        const Real eps2;
+        limitedIncrement(const transportScheme s, const Real e)
+        :
+            albada(s == transportScheme::vanAlbada), eps2(e)
+        {}
+        static Real bounded(const Real y, const Real f)
+        {
+            const Real ay = std::abs(y), af = std::abs(f);
+            const Real r = 1/((ay > af ? ay : af) + Real(1e-30));
+            const Real a = ay*r, b = af*r, a2 = a*a, b2 = b*b;
+            return y*b/std::sqrt(std::sqrt(a2*a2 + b2*b2 + Real(1e-20)));
+        }
+        Real operator()(const Real a, const Real d, const Real f, const Real g) const
+        {
+            if (albada)
+            {
+                const Real e2 = eps2*f*f + Real(1e-36), a2 = a*a, d2 = d*d;
+                return bounded(g*(a*(d2 + e2) + d*(a2 + e2))/(a2 + d2 + 2*e2), f);
+            }
+            const Real ad = a*d, s = a + d;
+            return bounded(g*2*(ad > 0 ? ad : Real(0))*s/(s*s + Real(1e-36)), f);
+        }
+    };
+
     inline void checkCoupled(const fvPatch& p)
     {
         const bool ok =
@@ -67,6 +97,16 @@ void Foam::BoltzmannCloud<ParcelType>::moveBin
         scheme_ != transportScheme::upwind
      && (restarted_ || nIter_ >= startUpwind_)
     );
+    if (positiveStep_)
+    {
+        limitIncrements
+        (
+            b,
+            scheme_ != transportScheme::upwind
+         && (restarted_ || nIter_ >= startUpwind_),
+            rDeltaT
+        );
+    }
     sweepBin(b, rDeltaT);
 }
 
@@ -1151,7 +1191,14 @@ void Foam::BoltzmannCloud<ParcelType>::sweepBin
     // Values behind coupled patches lag by one sweep. A steady iteration can
     // live with that; a time step cannot and repeats the sweep until they agree.
     const bool agree = !steady_ && returnReduce(nLag_, sumOp<label>()) > 0;
-    const label nSweeps = agree ? max(nSweeps_, label(20)) : nSweeps_;
+    // With positiveTimeStep what they differ by, as mass is lost with it, is
+    // as small as rounding allows
+    const label nSweeps =
+        agree ? max(nSweeps_, label(positiveStep_ ? 500 : 20)) : nSweeps_;
+    const scalar same =
+        positiveStep_
+      ? max(scalar(1e-10), 10*scalar(std::numeric_limits<real>::epsilon()))
+      : 1e-5;
 
     for (label sweep = 0; sweep < nSweeps; ++sweep)
     {
@@ -1177,7 +1224,7 @@ void Foam::BoltzmannCloud<ParcelType>::sweepBin
                 }
                 reduce(lag, maxOp<scalar>());
                 reduce(size, maxOp<scalar>());
-                if (lag <= 1e-5*size) break;
+                if (lag <= same*size) break;
             }
         }
 
@@ -1263,6 +1310,19 @@ void Foam::BoltzmannCloud<ParcelType>::sweepBin
             held += over;
         }
         nHeld_ += held;
+        if (positiveStep_)
+        {
+            // Rounding: a node that is left empty may be below zero by it
+            const real tiny = std::numeric_limits<real>::epsilon()*32;
+            const real* __restrict__ f0 = fStart_.cdata() + c*nK + k0;
+            #pragma omp simd
+            for (label k = 0; k < nk; ++k)
+            {
+                const bool none = f[k] < 0 && f[k] >= -tiny*f0[k];
+                f[k] = none ? 0 : f[k];
+                d[k] = none ? -f0[k] : d[k];
+            }
+        }
         addDrift(c, d, nk);
 
         if (dfMom_.size())
@@ -1277,7 +1337,9 @@ void Foam::BoltzmannCloud<ParcelType>::sweepBin
             // and no longer exactly conservative for f.
             const real* __restrict__ nu = ofBin(nu_, c, k0, nk);
             const real* __restrict__ G = ofBin(gain_, c, k0, nk);
-            const bool centred = centred_;
+            // So it is for the later passes of a step that is repeated.
+            const bool centred = centred_ || stepPass_ > 1;
+            const scalar half = centred_ ? 0.5 : 0;
             scalar m0 = 0, mx = 0, my = 0, mz = 0, me = 0;
 
             #pragma omp simd reduction(+:m0,mx,my,mz,me)
@@ -1285,7 +1347,7 @@ void Foam::BoltzmannCloud<ParcelType>::sweepBin
             {
                 const scalar g =
                     centred
-                  ? scalar(nu[k])*(f[k] - 0.5*scalar(d[k])) - scalar(G[k])
+                  ? scalar(nu[k])*(f[k] - half*scalar(d[k])) - scalar(G[k])
                   : scalar(nu[k])*d[k];
                 const scalar x = cx[k], y = cy[k], z = cz[k];
                 m0 += g; mx += g*x; my += g*y; mz += g*z;

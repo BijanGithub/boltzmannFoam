@@ -118,6 +118,8 @@ Description
                                         // steady run ends; 0: not looked at
         positiveDistribution no;        // f >= 0 at every node, with the same
                                         // mass, momentum and energy
+        positiveTimeStep no;            // time steps of any length with f >= 0
+        maxTimeStepPasses 200;          // of each, see BoltzmannCloudTimeStep.C
         refreshStalledCells no;         // the full integral in every step, and
                                         // shorter steps, for cells that do not
                                         // come to rest
@@ -138,6 +140,7 @@ SourceFiles
     BoltzmannCloudAudit.C
     BoltzmannCloudIO.C
     BoltzmannCloudInitial.C
+    BoltzmannCloudTimeStep.C
 
 \*---------------------------------------------------------------------------*/
 
@@ -390,6 +393,11 @@ private:
             //- Keep f from falling below zero
             const Switch positive_;
 
+            //- Repeat a time step until f is positive with all given back, and
+            //  how often at most
+            const Switch positiveStep_;
+            const label maxStepPasses_;
+
             // Acceleration
             steadyAcceleration acceleration_;
             const label patience_;          // steps without progress before
@@ -515,6 +523,14 @@ private:
             static const label nMom_ = 14;
             scalarField dfMom_;             // moments of the last change of f
             scalarField lag_;               // conserved moments of nu df
+
+
+        // Positive time steps, see BoltzmannCloudTimeStep.C
+
+            label stepPass_;                // of this step, from 1
+            label nCutFluxes_;              // nodes with limited increments
+            realList fStart_, fbStart_;     // f and fb_ before the step
+            realList increments_, stepWork_;
 
 
     // Private Member Functions
@@ -657,6 +673,17 @@ private:
 
         //- Reflect the molecules that arrived at walls and symmetry planes
         void wallInteractions();
+
+        //- A time step of any length with f >= 0, see BoltzmannCloudTimeStep.C
+        void checkPositiveTimeStep();
+        void nextGain(const label c, const scalar dt);
+        void positiveTimeStep(const scalar rDeltaT);
+        void limitIncrements
+        (
+            const label b,
+            const bool second,
+            const scalar rDeltaT
+        );
 
         //- Give back what the implicit loss of a time step took
         void conserveTimeStep();

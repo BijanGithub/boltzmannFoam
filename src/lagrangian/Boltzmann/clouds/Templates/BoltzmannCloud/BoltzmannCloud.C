@@ -1050,9 +1050,14 @@ void Foam::BoltzmannCloud<ParcelType>::move()
     lag_ = 0;
 
     updateJumps();
-    for (label b = 0; b < grid_->nBins(); ++b) moveBin(b, rDeltaT);
+    if (positiveStep_) positiveTimeStep(rDeltaT);
+    else for (label b = 0; b < grid_->nBins(); ++b) moveBin(b, rDeltaT);
 
-    if (!steady_)
+    if (positiveStep_)
+    {
+        // Has given back all
+    }
+    else if (!steady_)
     {
         conserveTimeStep();
     }
@@ -1612,6 +1617,8 @@ Foam::BoltzmannCloud<ParcelType>::BoltzmannCloud
     referenceLength_(solution_.getOrDefault<scalar>("referenceLength", 1)),
     fluxTol_(solution_.getOrDefault<scalar>("steadyFluxTolerance", 0)),
     positive_(solution_.getOrDefault<Switch>("positiveDistribution", false)),
+    positiveStep_(solution_.getOrDefault<Switch>("positiveTimeStep", false)),
+    maxStepPasses_(solution_.getOrDefault<label>("maxTimeStepPasses", 200)),
     acceleration_
     (
         steadyAccelerationNames
@@ -1657,6 +1664,8 @@ Foam::BoltzmannCloud<ParcelType>::BoltzmannCloud
     mirrorBeta_ = 0;
     limited_ = false;
     nLimitedJumps_ = nHeld_ = 0;
+    stepPass_ = nCutFluxes_ = 0;
+    checkPositiveTimeStep();
     binwise_ = false;
     if (steady_ && solution_.getOrDefault<Switch>("cellDamping", true))
     {
@@ -2156,5 +2165,6 @@ void Foam::BoltzmannCloud<ParcelType>::info() const
 #include "BoltzmannCloudAudit.C"
 #include "BoltzmannCloudIO.C"
 #include "BoltzmannCloudInitial.C"
+#include "BoltzmannCloudTimeStep.C"
 
 // ************************************************************************* //

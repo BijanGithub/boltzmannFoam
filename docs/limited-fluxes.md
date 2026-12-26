@@ -111,7 +111,8 @@ integral (VHS, 995 cells) it was 6 % over 52 steps.
 ## Limits
 
 - It does not make the correction more accurate. Where the limit acts, a part of it is missing.
-- It does not touch time steps. There `conserveTimeStep` can still make f negative at large Courant numbers.
+- It does not touch time steps. There `conserveTimeStep` can still make f negative at large
+  Courant numbers; see [positive-time-steps.md](positive-time-steps.md).
 - Loads that were converged before do not improve: the error that it removes is small against that of the mesh, the
   velocity grid and the collision model.
 

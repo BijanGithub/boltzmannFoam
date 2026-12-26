@@ -51,6 +51,10 @@ echo "== the start of a run against its fields"
 python3 "$HERE/initialMoments.py" --work initialMoments | sed 's/^/  /'
 [ "${PIPESTATUS[0]}" = 0 ] || bad=1
 
+echo "== mass, momentum and energy that a steady flow leaves, limited one-sided fluxes"
+python3 "$HERE/limitedFluxes.py" --work limitedFluxes | sed 's/^/  /'
+[ "${PIPESTATUS[0]}" = 0 ] || bad=1
+
 echo "== equilibrium in polyhedral cells with oblique specular walls"
 run equilibrium_Carleman equilibrium CarlemanHardSphere
 run equilibrium_FSM equilibrium HardSphere

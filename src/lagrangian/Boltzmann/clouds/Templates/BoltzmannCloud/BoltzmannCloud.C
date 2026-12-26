@@ -295,13 +295,20 @@ void Foam::BoltzmannCloud<ParcelType>::setVelocityGrid()
         dict.getOrDefault<Switch>("refineBins", mesh_.nGeometricD() == 3);
     size.blockNodes = dict.getOrDefault<label>("blockNodes", 512);
     const word fluxes(dict.getOrDefault<word>("oneSidedFluxes", "corrected"));
-    if (fluxes != "plain" && fluxes != "corrected")
+    if (fluxes != "plain" && fluxes != "corrected" && fluxes != "limited")
     {
         FatalIOErrorInFunction(dict)
-            << "oneSidedFluxes " << fluxes << ": choose plain or corrected"
-            << exit(FatalIOError);
+            << "oneSidedFluxes " << fluxes
+            << ": choose plain, corrected or limited" << exit(FatalIOError);
     }
-    corrected_ = fluxes == "corrected";
+    limited_ = fluxes == "limited";
+    corrected_ = limited_ || fluxes == "corrected";
+    if (limited_ && !steady_)
+    {
+        FatalIOErrorInFunction(dict)
+            << "oneSidedFluxes limited is for steady runs. Choose corrected"
+            << " for time steps" << exit(FatalIOError);
+    }
 
     if (type == "lattice")
     {
@@ -564,7 +571,8 @@ void Foam::BoltzmannCloud<ParcelType>::setGeometry()
     const bool gradients =
         scheme_ != transportScheme::upwind
      && scheme_ != transportScheme::limitedLinear;
-    grad_.setSize(gradients ? 3*nC*nkMax_ : 0);
+    // limitedJumpFluxes() works in the room of the gradients
+    grad_.setSize(gradients || limited_ ? 3*nC*nkMax_ : 0);
     res_.setSize(nC*nkMax_);
     df_.setSize(nC*nkMax_);
     halo_.setSize(nHalo_*nkMax_);
@@ -1647,6 +1655,8 @@ Foam::BoltzmannCloud<ParcelType>::BoltzmannCloud
     nkMax_(0)
 {
     mirrorBeta_ = 0;
+    limited_ = false;
+    nLimitedJumps_ = nHeld_ = 0;
     binwise_ = false;
     if (steady_ && solution_.getOrDefault<Switch>("cellDamping", true))
     {

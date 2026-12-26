@@ -174,7 +174,9 @@ plate without collisions the errors fall from up to 4.3 % to less than 0.5 % at
 h = 0.9 sqrt(R T), whatever the angle between plate and nodes, and from 1.9 % to
 0.2 % at 0.67 (`tests/freePlate.py`). So a grid can be about twice as coarse for the
 same loads. A node on the plane of the jump makes the correction less exact: use an
-even number of nodes on a lattice. `plain` gives the sums of HS 0.7.
+even number of nodes on a lattice. `plain` gives the sums of HS 0.7. In a steady run
+`limited` keeps the correction from taking more from a node than it has, which some meshes need
+to converge ([limited fluxes](docs/limited-fluxes.md)).
 
 The ball has to hold the tail of f, since fast molecules carry the heat. Cut off at
 4.2 sqrt(R T) from the mean velocity it changes the heat conduction by 4 %, at 5 by

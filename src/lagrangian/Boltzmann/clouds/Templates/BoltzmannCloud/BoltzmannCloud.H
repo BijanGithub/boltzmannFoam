@@ -494,6 +494,12 @@ private:
 
             bool corrected_;
 
+            //- Whether they are limited so that no node of a cell loses more
+            //  than it has. For the log: pairs of a cell and a node where this
+            //  acts, and pairs that the update of f has held above zero
+            bool limited_;
+            label nLimitedJumps_, nHeld_;
+
             //- For each direction of a wall that occurs, and the one that counts
             //  in a cell, behind a coupled face and on another boundary face
             PtrList<VelocityJumps<real>> planes_;
@@ -604,6 +610,7 @@ private:
         //- What the jumps of f at walls add to it, for corrected one-sided
         //  fluxes, these jumps of the present f, and the planes they lie on
         void jumpFluxes(const label b);
+        void limitedJumpFluxes(const label b);
         void updateJumps();
         void setJumpPlanes();
 
